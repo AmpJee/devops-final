@@ -1,5 +1,12 @@
 pipeline {
     agent any
+    tools {
+        nodejs 'nodejs'
+    }
+    
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
 
     stages {
         stage('Install') {
