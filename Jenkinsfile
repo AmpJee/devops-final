@@ -4,7 +4,7 @@ pipeline {
     stages {
         stage('Install') {
             steps {
-                sh 'npm npm install express'
+                sh 'npm install express'
             }
         }
 
