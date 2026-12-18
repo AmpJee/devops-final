@@ -38,17 +38,26 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sh '''
-                  mkdir -p /var/lib/jenkins/app
-                  cp index.js package.json /var/lib/jenkins/app/
-                  cd /var/lib/jenkins/app
-                  npm install
+                withCredentials([sshUserPrivateKey(credentialsId: 'jenkins-ssh',
+                                                   keyFileVariable: 'SSH_KEY',
+                                                   usernameVariable: 'SSH_USER')]) {
+                    sh '''
+                      SSH_OPTS="-o StrictHostKeyChecking=no -i $SSH_KEY"
 
-                  pkill -f "node index.js" || true
-                  JENKINS_NODE_COOKIE=dontKillMe nohup node index.js > app.log 2>&1 &
-                  sleep 2
-                  curl -f http://localhost:4444
-                '''
+                      ssh $SSH_OPTS $SSH_USER@target "mkdir -p ~/app"
+                      scp $SSH_OPTS index.js package.json $SSH_USER@target:~/app/
+
+                      ssh $SSH_OPTS $SSH_USER@target "
+                        cd ~/app &&
+                        npm install &&
+                        (pkill -f 'node index.js' || true) &&
+                        nohup node index.js > app.log 2>&1 < /dev/null &
+                      "
+
+                      sleep 2
+                      ssh $SSH_OPTS $SSH_USER@target "curl -f http://localhost:4444"
+                    '''
+                }
             }
         }
     }
