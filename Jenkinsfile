@@ -35,5 +35,16 @@ pipeline {
                 sh 'npm run build'
             }
         }
+
+        stage('Deploy') {
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'jenkins-ssh',
+                                   keyFileVariable: 'SSH_KEY',
+                                   usernameVariable: 'SSH_USER')]) {
+                sh 'scp -o StrictHostKeyChecking=no -i "$SSH_KEY" index.js package.json "$SSH_USER"@target:~/'
+                    
+                }
+            }
+        }
     }
 }

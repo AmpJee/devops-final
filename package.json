@@ -1,6 +1,7 @@
 {
   "name": "devops-final",
   "version": "1.0.0",
+  "description": "devops final exam",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
