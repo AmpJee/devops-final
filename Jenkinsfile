@@ -54,5 +54,29 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy: docker') {
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'jenkins-ssh',
+                                                   keyFileVariable: 'SSH_KEY',
+                                                   usernameVariable: 'SSH_USER')]) {
+                    sh '''
+                      SSH_OPTS="-o StrictHostKeyChecking=no -i $SSH_KEY"
+
+                      ssh $SSH_OPTS $SSH_USER@docker "rm -rf ~/docker-app && mkdir -p ~/docker-app"
+                      scp $SSH_OPTS -r Dockerfile index.js node_modules $SSH_USER@docker:~/docker-app/
+
+                      ssh $SSH_OPTS $SSH_USER@docker "
+                        cd ~/docker-app &&
+                        docker build -t myapp:latest . &&
+                        (docker rm -f myapp || true) &&
+                        docker run -d --name myapp --restart unless-stopped -p 4444:4444 myapp:latest
+                      "
+                      sleep 3
+                      ssh $SSH_OPTS $SSH_USER@docker "docker ps --filter name=myapp && curl -f http://localhost:4444"
+                    '''
+                }
+            }
+        }
     }
 }
