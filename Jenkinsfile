@@ -39,25 +39,11 @@ pipeline {
                       SSH_OPTS="-o StrictHostKeyChecking=no -i $SSH_KEY"
 
                       ssh $SSH_OPTS $SSH_USER@target "mkdir -p ~/app"
-                      scp $SSH_OPTS -r index.js node_modules $SSH_USER@target:~/app/
-
-                      ssh $SSH_OPTS $SSH_USER@target "sudo tee /etc/systemd/system/myapp.service > /dev/null" <<EOF
-[Unit]
-Description=myapp
-After=network.target
-
-[Service]
-User=$SSH_USER
-WorkingDirectory=/home/$SSH_USER/app
-ExecStart=/usr/bin/node index.js
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-EOF
+                      scp $SSH_OPTS -r index.js node_modules myapp.service $SSH_USER@target:~/app/
 
                       ssh $SSH_OPTS $SSH_USER@target "
-                        pkill -f 'node index.js' || true
+                        pkill -f '[n]ode index.js' || true
+                        sudo mv ~/app/myapp.service /etc/systemd/system/myapp.service &&
                         sudo systemctl daemon-reload &&
                         sudo systemctl enable myapp &&
                         sudo systemctl restart myapp
