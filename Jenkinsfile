@@ -30,13 +30,7 @@ pipeline {
             }
         }
 
-        stage('Build') {
-            steps {
-                sh 'npm run build'
-            }
-        }
-
-        stage('Deploy') {
+        stage('Deploy: target (systemd)') {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: 'jenkins-ssh',
                                                    keyFileVariable: 'SSH_KEY',
@@ -45,17 +39,31 @@ pipeline {
                       SSH_OPTS="-o StrictHostKeyChecking=no -i $SSH_KEY"
 
                       ssh $SSH_OPTS $SSH_USER@target "mkdir -p ~/app"
-                      scp $SSH_OPTS index.js package.json $SSH_USER@target:~/app/
+                      scp $SSH_OPTS -r index.js node_modules $SSH_USER@target:~/app/
+
+                      ssh $SSH_OPTS $SSH_USER@target "sudo tee /etc/systemd/system/myapp.service > /dev/null" <<EOF
+[Unit]
+Description=myapp
+After=network.target
+
+[Service]
+User=$SSH_USER
+WorkingDirectory=/home/$SSH_USER/app
+ExecStart=/usr/bin/node index.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+EOF
 
                       ssh $SSH_OPTS $SSH_USER@target "
-                        cd ~/app &&
-                        npm install &&
-                        (pkill -f 'node index.js' || true) &&
-                        nohup node index.js > app.log 2>&1 < /dev/null &
+                        pkill -f 'node index.js' || true
+                        sudo systemctl daemon-reload &&
+                        sudo systemctl enable myapp &&
+                        sudo systemctl restart myapp
                       "
-
                       sleep 2
-                      ssh $SSH_OPTS $SSH_USER@target "curl -f http://localhost:4444"
+                      ssh $SSH_OPTS $SSH_USER@target "systemctl is-active myapp && curl -f http://localhost:4444"
                     '''
                 }
             }
