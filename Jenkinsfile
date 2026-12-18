@@ -3,7 +3,7 @@ pipeline {
     tools {
         nodejs 'nodejs'
     }
-    
+
     triggers {
         pollSCM('H/2 * * * *')
     }
@@ -11,19 +11,25 @@ pipeline {
     stages {
         stage('Install') {
             steps {
-                sh 'npm install express'
+                sh 'npm install'
             }
         }
 
         stage('Test') {
             steps {
-                sh 'npm --test index.test.js'
+                sh 'node index.test.js'
             }
         }
 
         stage('Run') {
             steps {
-                sh 'node index.js'
+                sh '''
+                node index.js &
+                PID=$!
+                sleep 2
+                curl -f http://localhost:4444
+                kill $PID
+                '''
             }
         }
 
