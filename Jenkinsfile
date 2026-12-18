@@ -78,5 +78,33 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy: kubernetes') {
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'jenkins-ssh',
+                                                   keyFileVariable: 'SSH_KEY',
+                                                   usernameVariable: 'SSH_USER')]) {
+                    sh '''
+                      SSH_OPTS="-o StrictHostKeyChecking=no -i $SSH_KEY"
+
+                      # No registry in the lab: move the image built on the docker host into k3s
+                      ssh $SSH_OPTS $SSH_USER@docker "docker save myapp:latest -o /tmp/myapp.tar"
+                      scp $SSH_OPTS $SSH_USER@docker:/tmp/myapp.tar myapp.tar
+                      scp $SSH_OPTS myapp.tar k8s/myapp.yaml $SSH_USER@kubernetes:/tmp/
+                      rm -f myapp.tar
+
+                      ssh $SSH_OPTS $SSH_USER@kubernetes "
+                        sudo k3s ctr -n k8s.io images import /tmp/myapp.tar &&
+                        kubectl apply -f /tmp/myapp.yaml &&
+                        kubectl rollout restart deployment/myapp &&
+                        kubectl rollout status deployment/myapp --timeout=120s &&
+                        echo readyReplicas=\\$(kubectl get deployment myapp -o jsonpath='{.status.readyReplicas}') &&
+                        kubectl get endpoints myapp &&
+                        curl -f http://localhost:30444
+                      "
+                    '''
+                }
+            }
+        }
     }
 }
